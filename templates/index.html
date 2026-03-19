@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+    <title>RAG Knowledge Base</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0f0f0f;
+            color: #ffffff;
+            font-family: 'Segoe UI', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 20px 32px;
+            border-bottom: 1px solid #222;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1 {
+            font-size: 1.3rem;
+            color: #a78bfa;
+        }
+
+        .header p {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .chat-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .message {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 80%;
+        }
+
+        .message.user { align-self: flex-end; }
+        .message.assistant { align-self: flex-start; }
+
+        .message-label {
+            font-size: 0.75rem;
+            color: #555;
+            padding: 0 4px;
+        }
+
+        .message.user .message-label { text-align: right; }
+
+        .message-bubble {
+            padding: 14px 18px;
+            border-radius: 16px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .message.user .message-bubble {
+            background: #a78bfa;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant .message-bubble {
+            background: #1a1a1a;
+            color: #ddd;
+            border-bottom-left-radius: 4px;
+            border: 1px solid #2a2a2a;
+        }
+
+        /* ── Markdown Styles ── */
+        .message-bubble h1,
+        .message-bubble h2,
+        .message-bubble h3 {
+            color: #a78bfa;
+            margin: 12px 0 6px 0;
+        }
+
+        .message-bubble p {
+            margin-bottom: 8px;
+        }
+
+        .message-bubble ul,
+        .message-bubble ol {
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }
+
+        .message-bubble li {
+            margin-bottom: 6px;
+            line-height: 1.6;
+        }
+
+        .message-bubble strong {
+            color: #ffffff;
+        }
+
+        .message-bubble code {
+            background: #2a2a2a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: #a78bfa;
+        }
+
+        .message-bubble pre {
+            background: #2a2a2a;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+
+        /* ── Sources ── */
+        .sources {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .source-tag {
+            background: #2a2a2a;
+            color: #a78bfa;
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            border: 1px solid #333;
+        }
+
+        /* ── Welcome ── */
+        .welcome {
+            text-align: center;
+            margin: auto;
+            color: #444;
+        }
+
+        .welcome h2 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            color: #555;
+        }
+
+        .welcome p { font-size: 0.9rem; }
+
+        /* ── Input Area ── */
+        .input-area {
+            padding: 20px 32px;
+            border-top: 1px solid #222;
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-area textarea {
+            flex: 1;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #fff;
+            font-size: 0.95rem;
+            font-family: 'Segoe UI', sans-serif;
+            resize: none;
+            outline: none;
+            transition: border-color 0.3s;
+            max-height: 120px;
+        }
+
+        .input-area textarea:focus { border-color: #a78bfa; }
+        .input-area textarea::placeholder { color: #444; }
+
+        .send-btn {
+            background: #a78bfa;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 20px;
+            color: white;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+            white-space: nowrap;
+        }
+
+        .send-btn:hover { background: #7c3aed; }
+        .send-btn:disabled { background: #333; cursor: not-allowed; }
+
+        /* ── Typing indicator ── */
+        .typing {
+            display: flex;
+            gap: 4px;
+            padding: 14px 18px;
+            background: #1a1a1a;
+            border-radius: 16px;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+            border: 1px solid #2a2a2a;
+        }
+
+        .typing span {
+            width: 8px;
+            height: 8px;
+            background: #555;
+            border-radius: 50%;
+            animation: bounce 1.2s infinite;
+        }
+
+        .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-6px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <h1>RAG Knowledge Base ✦</h1>
+            <p>Chat with your documents — PDF, DOCX, TXT</p>
+        </div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+            <h2>Ask anything about your documents</h2>
+            <p>First ingest a document using: python ingest.py yourfile.pdf</p>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <textarea
+            id="questionInput"
+            placeholder="Ask a question about your documents..."
+            rows="1"
+            onkeydown="handleKey(event)"
+        ></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendQuestion()">Ask</button>
+    </div>
+
+    <script>
+        function handleKey(event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendQuestion();
+            }
+        }
+
+        function addMessage(role, content, sources = []) {
+            const welcome = document.getElementById("welcome");
+            if (welcome) welcome.remove();
+
+            const chatArea = document.getElementById("chatArea");
+            const messageDiv = document.createElement("div");
+            messageDiv.className = `message ${role}`;
+
+            const label = role === "user" ? "You" : "AI";
+
+            let sourcesHTML = "";
+            if (sources.length > 0) {
+                sourcesHTML = `<div class="sources">
+                    ${sources.map(s => `<span class="source-tag">📄 ${s}</span>`).join("")}
+                </div>`;
+            }
+
+            // ── Render markdown for assistant messages ──
+            const renderedContent = role === "assistant"
+                ? marked.parse(content)
+                : content;
+
+            messageDiv.innerHTML = `
+                <div class="message-label">${label}</div>
+                <div class="message-bubble">${renderedContent}</div>
+                ${sourcesHTML}
+            `;
+
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function showTyping() {
+            const welcome = document.getElementById("welcome");
+            if (welcome) welcome.remove();
+
+            const chatArea = document.getElementById("chatArea");
+            const typingDiv = document.createElement("div");
+            typingDiv.className = "message assistant";
+            typingDiv.id = "typing";
+            typingDiv.innerHTML = `
+                <div class="message-label">AI</div>
+                <div class="typing">
+                    <span></span><span></span><span></span>
+                </div>
+            `;
+            chatArea.appendChild(typingDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        async function sendQuestion() {
+            const input = document.getElementById("questionInput");
+            const question = input.value.trim();
+            if (!question) return;
+
+            addMessage("user", question);
+            input.value = "";
+
+            document.getElementById("sendBtn").disabled = true;
+            showTyping();
+
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ question })
+                });
+
+                const data = await response.json();
+
+                document.getElementById("typing")?.remove();
+                document.getElementById("sendBtn").disabled = false;
+
+                if (data.error) {
+                    addMessage("assistant", "Error: " + data.error);
+                } else {
+                    addMessage("assistant", data.answer, data.sources);
+                }
+
+            } catch (error) {
+                document.getElementById("typing")?.remove();
+                document.getElementById("sendBtn").disabled = false;
+                addMessage("assistant", "Something went wrong. Please try again.");
+            }
+        }
+    </script>
+</body>
+</html>
